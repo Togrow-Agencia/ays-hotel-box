@@ -1,11 +1,11 @@
 # Documentación interna de la agencia
 
 Este documento es para quien prepara y mantiene el instalador (agencia). La empresa de domótica que instala en los
-hoteles **no necesita leerlo**: le basta el [README](../README.md) y la [guía de instalación](GUIA-TECNICO.md).
+hoteles **no necesita leerlo**: le basta el [README](../README.md).
 
 ## Preparar un hotel nuevo
 
-1. **Túnel con nombre en Cloudflare** (uno por hotel), siguiendo [MANUAL-CLOUDFLARE.md](MANUAL-CLOUDFLARE.md).
+1. **Túnel con nombre en Cloudflare** (uno por hotel), siguiendo la sección "Túnel de Cloudflare de un hotel" de este documento.
    De ahí salen el token del túnel y `haBaseUrl`.
 2. Una **llave SSH de soporte** de la agencia (`ssh-ed25519 …`).
 3. Crear el **bundle** del hotel (formato abajo) y generar el **código de instalación** de un solo uso.
@@ -72,3 +72,88 @@ cambiar los digests, publicar una versión nueva del instalador y aplicarla en c
   mini-PC no debe exponer esos puertos.
 - Los respaldos contienen las claves de la red Zigbee. Quedan en `/opt/ays/backups` (14 días); si se quiere
   recuperar de un fallo de disco, hay que copiarlos fuera del hotel.
+
+---
+
+# Túnel de Cloudflare de un hotel
+
+Esta parte es **aparte del instalador**. El instalador (`install.sh`) solo instala el servidor del hotel y
+**recibe el túnel ya creado**. Todo lo que se hace en el panel de Cloudflare está aquí, y lo puede hacer la
+agencia o el cliente: los pasos son los mismos.
+
+Resultado de estos pasos: un **token de túnel** y dos nombres de host (`ha-…` y `ssh-…`) que se ponen en el
+bundle del hotel (ver "Formato del bundle" arriba).
+
+## Túnel, paso 0. Una sola vez por cuenta (no por hotel)
+
+1. Dominio activo en Cloudflare (ya comprado y con los DNS de Cloudflare). En estos pasos se llama `<dominio>`.
+2. Zero Trust activado en la cuenta: menú **Zero Trust**. El plan gratuito alcanza. Pide registrar una tarjeta.
+3. Decidir el nombre del hotel en minúsculas, sin espacios ni tildes (`a-z`, `0-9`, `-`). Ejemplo: `tequendama`.
+   Este nombre es el `hotelCode` del bundle.
+
+## Túnel, paso 1. Crear el túnel del hotel
+
+1. Zero Trust → **Networks** → **Tunnels** → **Create a tunnel**.
+2. Tipo **Cloudflared**. Nombre: `hotel-<hotelCode>` (ejemplo `hotel-tequendama`).
+3. En la pantalla de instalación, **no ejecute nada**: solo copie el **token**. Es la cadena larga que sigue a
+   `cloudflared service install` (empieza por `eyJ`). Guárdelo en un gestor de contraseñas.
+   - Es un secreto: quien lo tenga puede conectarse como ese túnel. No va en correos ni chats abiertos.
+   - Si se pierde o se filtra: en el mismo túnel, **Refresh token**, y se actualiza el bundle.
+4. Siguiente. El estado dirá *Inactive* hasta que se instale el servidor del hotel. Es normal.
+
+## Túnel, paso 2. Public hostnames del túnel
+
+En el túnel → pestaña **Public Hostname** → **Add a public hostname**. Cree dos:
+
+| Subdominio | Dominio | Servicio |
+|---|---|---|
+| `ha-<hotelCode>` | `<dominio>` | **HTTP** → `localhost:8123` |
+| `ssh-<hotelCode>` | `<dominio>` | **SSH** → `localhost:22` |
+
+`localhost` es correcto: el instalador corre el túnel con la red del propio servidor, así que `localhost` apunta a Home Assistant.
+
+La URL de Home Assistant que va en el bundle (`haBaseUrl`) es `https://ha-<hotelCode>.<dominio>`.
+
+## Túnel, paso 3. Proteger el acceso SSH (obligatorio)
+
+El host `ssh-…` **no debe quedar abierto a internet**. Se protege con Cloudflare Access:
+
+1. Zero Trust → **Access** → **Applications** → **Add an application** → **Self-hosted**.
+2. Nombre: `ssh-<hotelCode>`. Hostname: `ssh-<hotelCode>.<dominio>`.
+3. Política **Allow**, regla **Emails** con los correos de las personas de la agencia que darán soporte.
+4. Guardar.
+
+El host `ha-…` no lleva Access: el backend de AyS lo llama con el token de Home Assistant y Access le bloquearía
+las llamadas. Su protección es el token de HA (ver "Seguridad" arriba).
+
+## Túnel, paso 4. Qué se entrega al instalador
+
+Se ponen en el bundle del hotel:
+
+- `tunnelToken` → el token del paso 1.
+- `haBaseUrl` → `https://ha-<hotelCode>.<dominio>`.
+- `hotelCode` → el nombre del hotel.
+
+El técnico del hotel **nunca ve el token**: recibe solo el código de instalación, que el backend canjea por el
+bundle. Si se instala con el archivo `bundle.json` en lugar del código, la agencia se lo entrega por un canal seguro.
+
+## Túnel, paso 5. Comprobar que quedó bien
+
+Con el servidor del hotel ya instalado:
+
+1. Zero Trust → Networks → Tunnels: el túnel `hotel-<hotelCode>` debe decir **Healthy**.
+2. Desde cualquier computador: abrir `https://ha-<hotelCode>.<dominio>` → debe cargar la pantalla de acceso de
+   Home Assistant.
+3. Desde un equipo de la agencia: abrir `https://ssh-<hotelCode>.<dominio>` en el navegador → debe pedir
+   iniciar sesión con el correo (Access). Si carga sin pedir nada, la política del paso 3 no está aplicada.
+
+## Túnel, paso 6. Problemas comunes
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| El túnel sigue *Inactive* tras instalar | Token mal copiado, o el servidor no tiene internet | Revisar el token; en el servidor: `sudo ays-box logs cloudflared` |
+| `ha-…` da error 502 o 1033 | Home Assistant aún no arrancó, o el servicio apunta a otro puerto | Esperar 2 minutos; verificar que el servicio sea HTTP `localhost:8123` |
+| `ha-…` da 400 *Bad Request* | Home Assistant no confía en el proxy | El instalador lo configura solo (`templates/ha-http.json.tpl`). Si se reinstaló HA a mano, volver a ejecutar el instalador |
+| El nombre no resuelve | Falta el DNS del hostname | Revisar que los dos *Public hostnames* existan en el túnel |
+| Se filtró el token | — | Túnel → **Refresh token**, actualizar el bundle y ejecutar de nuevo el instalador en el hotel |
+
