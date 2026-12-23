@@ -33,7 +33,7 @@ En el túnel → pestaña **Public Hostname** → **Add a public hostname**. Cre
 | `ha-<hotelCode>` | `<dominio>` | **HTTP** → `localhost:8123` |
 | `ssh-<hotelCode>` | `<dominio>` | **SSH** → `localhost:22` |
 
-`localhost` es correcto: el instalador corre el túnel con la red del servidor, igual que el laboratorio.
+`localhost` es correcto: el instalador corre el túnel con la red del propio servidor, así que `localhost` apunta a Home Assistant.
 
 La URL de Home Assistant que va en el bundle (`haBaseUrl`) es `https://ha-<hotelCode>.<dominio>`.
 
@@ -58,7 +58,7 @@ Se ponen en el bundle del hotel:
 - `hotelCode` → el nombre del hotel.
 
 El técnico del hotel **nunca ve el token**: recibe solo el código de instalación, que el backend canjea por el
-bundle (o la agencia le pasa el archivo `bundle.json` por un canal seguro mientras ese backend no exista).
+bundle. Si se instala con el archivo `bundle.json` en lugar del código, la agencia se lo entrega por un canal seguro.
 
 ## 5. Comprobar que quedó bien
 
@@ -80,7 +80,3 @@ Con el servidor del hotel ya instalado:
 | El nombre no resuelve | Falta el DNS del hostname | Revisar que los dos *Public hostnames* existan en el túnel |
 | Se filtró el token | — | Túnel → **Refresh token**, actualizar el bundle y ejecutar de nuevo el instalador en el hotel |
 
-## Cuando haya automatización
-
-Más adelante, el backend podría crear el túnel solo (API de Cloudflare) al canjear el código. Eso exige un API
-token de Cloudflare con permisos de túneles y DNS, y no está construido. Hasta entonces, este manual es el camino.

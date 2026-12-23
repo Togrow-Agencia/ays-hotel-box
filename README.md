@@ -1,10 +1,9 @@
 # AYS Hotel Box
 
 Instalador del **servidor del hotel**: Home Assistant + Mosquitto + Zigbee2MQTT (uno por piso) + túnel de Cloudflare,
-en un mini-PC con Docker. Automatiza lo que se armó a mano en el laboratorio (`ays-ha-lab`).
-
+en un mini-PC con Docker.
 - **Para el técnico en el hotel:** [docs/GUIA-TECNICO.md](docs/GUIA-TECNICO.md)
-- **Para la agencia** (este archivo): cómo preparar un hotel, el contrato con el backend y qué está probado.
+- **Para la agencia** (este archivo): cómo preparar un hotel, el formato del bundle y el contrato con el backend.
 
 ## Qué hace `install.sh`
 
@@ -63,10 +62,11 @@ comprometida, por eso la organización debe tener 2FA obligatorio.
 
 `floors` es opcional: si falta, el instalador pregunta al técnico. `hotelCode` solo admite `a-z`, `0-9` y `-`.
 
-## Contrato con el backend (⚠️ pendiente de construir)
+## Contrato con el backend
 
-El instalador **ya llama** a estos dos endpoints, pero **no existen todavía en el backend** AyS. Mientras no existan,
-funciona con `--bundle archivo.json` y el aviso final sale como advertencia (el hotel queda instalado igual).
+El instalador usa dos endpoints del backend AyS. También puede instalar sin el código, con
+`--bundle archivo.json`; en ese caso el aviso final al backend se omite y las credenciales de Home Assistant se
+registran a mano.
 
 **`POST /api/v1/installations/redeem`** — público, limitado por IP.
 Body `{"code":"ABCDEFGH"}` → `200` con el bundle. `404`/`410` si el código no existe, ya se usó o venció.
@@ -96,14 +96,3 @@ digests, publicar el instalador y aplicar en cada hotel por SSH (`docker compose
   Por eso el mini-PC no debe exponer esos puertos.
 - Los respaldos contienen las **claves de la red Zigbee**: guardar fuera del hotel si se quiere recuperar de un
   fallo de disco. Hoy quedan solo en `/opt/ays/backups` (14 días).
-
-## Qué está probado y qué no
-
-**Probado en el laboratorio (2026-12-22):** el onboarding automático completo contra un Home Assistant nuevo
-(usuario, token de larga duración, MQTT, idempotencia), la siembra del proxy del túnel, la generación de
-configuraciones y el `docker compose config`, el respaldo, y `shellcheck` sin advertencias.
-
-**NO probado todavía** (requiere un mini-PC limpio y/o infraestructura): instalación de Docker y creación del usuario
-SSH en un Ubuntu real, `docker compose up` con red host completa, el túnel con un token real de Cloudflare, el
-emparejado de dispositivos reales con el flujo nuevo, y los endpoints `redeem`/`complete` (no existen aún).
-**Hacer una instalación de prueba en un mini-PC limpio antes del primer hotel.**

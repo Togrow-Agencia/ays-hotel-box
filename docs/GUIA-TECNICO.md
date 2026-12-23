@@ -22,8 +22,8 @@ alcanza por internet sin abrir ningún puerto en el router**.
 - [ ] Acceso al router para **reservar una IP fija** a cada Dongle (reserva DHCP). Anote la IP de cada piso.
 - [ ] Un computador portátil para conectarse al mini-PC.
 
-> **Por qué todo por cable:** en el laboratorio un equipo por Wi-Fi quedó en otra red sin que nadie lo notara
-> y parecía "sin señal". Por cable no pasa.
+> **Por qué todo por cable:** el cable mantiene al mini-PC y a los Dongles siempre en la misma red y con la
+> misma IP, lo que hace la conexión estable.
 
 ## 2. Preparar la red del hotel
 
