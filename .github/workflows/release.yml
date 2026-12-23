@@ -1,0 +1,41 @@
+name: ci-release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck -S warning install.sh get.sh lib/*.sh bin/ays-box
+      - name: python syntax
+        run: python3 -I -m py_compile lib/ha.py
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: shellcheck
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package
+        run: |
+          git archive --format=tar.gz --prefix=ays-hotel-box/ -o ays-hotel-box.tar.gz HEAD
+          sha256sum ays-hotel-box.tar.gz > ays-hotel-box.tar.gz.sha256
+          cat ays-hotel-box.tar.gz.sha256
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            ays-hotel-box.tar.gz ays-hotel-box.tar.gz.sha256 get.sh \
+            --title "$GITHUB_REF_NAME" --generate-notes

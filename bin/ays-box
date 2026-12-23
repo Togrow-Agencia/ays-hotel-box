@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# ays-box — comandos de mantenimiento del servidor del hotel.
+#   ays-box status                       estado de todo (lo primero que se corre ante una falla)
+#   ays-box logs [servicio]              ver registros (ej. cloudflared, homeassistant, zigbee2mqtt-p1)
+#   ays-box add-floor p2 192.168.1.72    agregar un piso nuevo (un Dongle más)
+#   ays-box backup                       respaldo manual (el automático corre a las 03:30)
+#   ays-box version                      versiones instaladas
+set -Eeuo pipefail
+[ -f /etc/default/ays-box ] && . /etc/default/ays-box
+PREFIX="${AYS_PREFIX:-/opt/ays}"
+ROOT_DIR="$PREFIX/box"
+LOG_FILE=/dev/null
+# shellcheck disable=SC1091
+. "$ROOT_DIR/lib/common.sh"; . "$ROOT_DIR/lib/render.sh"; . "$ROOT_DIR/versions.env"
+BUNDLE_FILE="$PREFIX/secrets/bundle.json"
+TIMEZONE="$(jget .timezone 2>/dev/null || true)"; TIMEZONE="${TIMEZONE:-America/Bogota}"
+
+cmd_status() {
+  local bad=0 c
+  echo "${C_B}Servicios${C_0}"
+  for c in ays-homeassistant ays-mosquitto ays-cloudflared $(docker ps -a --format '{{.Names}}' | grep '^ays-z2m-' || true); do
+    s=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo ausente)
+    if [ "$s" = running ]; then ok "$c"; else warn "$c: $s"; bad=1; fi
+  done
+  echo "${C_B}Home Assistant${C_0}"
+  if HA_TOKEN="$(cat "$PREFIX/secrets/ha-token" 2>/dev/null)" python3 -I "$ROOT_DIR/lib/ha.py" check --url http://127.0.0.1:8123 >/dev/null 2>&1; then ok "API local responde"; else warn "API local NO responde"; bad=1; fi
+  base="$(jget .haBaseUrl 2>/dev/null || true)"
+  if [ -n "$base" ]; then
+    if HA_TOKEN="$(cat "$PREFIX/secrets/ha-token" 2>/dev/null)" python3 -I "$ROOT_DIR/lib/ha.py" check --url "$base" >/dev/null 2>&1; then ok "responde desde internet ($base)"; else warn "NO responde desde internet ($base): revise el túnel"; bad=1; fi
+  fi
+  echo "${C_B}Dongles Zigbee${C_0}"
+  while read -r id ip ch; do [ -n "$id" ] || continue
+    if tcp_open "$ip" 6638 4; then ok "$id  $ip"; else warn "$id  $ip NO responde (cable, energía o IP)"; bad=1; fi
+  done < "$(floors_file)"
+  echo "${C_B}Sistema${C_0}"
+  echo "    disco libre: $(df -h --output=avail "$PREFIX" | tail -1 | tr -d ' ')   respaldo más reciente: $(ls -1t "$PREFIX"/backups/*.tar.gz 2>/dev/null | head -1 | xargs -r basename || echo ninguno)"
+  [ "$bad" = 0 ] && echo "${C_G}${C_B}TODO BIEN${C_0}" || { echo "${C_R}${C_B}HAY PROBLEMAS (ver arriba)${C_0}"; return 1; }
+}
+
+cmd_logs() { cd "$PREFIX"; docker compose logs --tail 100 -f "${1:-}"; }
+
+cmd_add_floor() {
+  local id="${1:-}" ip="${2:-}"
+  valid_floor_id "$id" || die "uso: ays-box add-floor p2 192.168.1.72   (piso = p1, p2, ...)"
+  valid_ipv4 "$ip" || die "IP inválida: '$ip'"
+  grep -q "^$id " "$(floors_file)" && die "el piso $id ya existe"
+  tcp_open "$ip" 6638 5 || die "el Dongle $ip no responde en el puerto 6638"
+  local n; n=$(grep -c . "$(floors_file)"); echo "$id $ip $((10 + 5 * (n + 1)))" >> "$(floors_file)"
+  read -r _ _ ch < <(tail -1 "$(floors_file)")
+  render_floor_config "$id" "$ip" "$ch"; render_compose
+  cd "$PREFIX"; docker compose up -d
+  ok "piso $id agregado (Zigbee2MQTT en http://127.0.0.1:$(floor_frontend_port "$id"))"
+}
+
+cmd_backup() {
+  local out; out="$PREFIX/backups/ays-$(date +%Y%m%d-%H%M%S).tar.gz"
+  # Incluye las claves de la red Zigbee (si se pierden hay que re-emparejar todo). NO incluye el token del túnel.
+  tar -czf "$out" -C "$PREFIX" --exclude='*/log' --exclude='*.log*' data/zigbee2mqtt data/homeassistant/.storage data/homeassistant/configuration.yaml floors.list
+  chmod 600 "$out"
+  ls -1t "$PREFIX"/backups/ays-*.tar.gz | tail -n +15 | xargs -r rm -f
+  ok "respaldo: $out"
+}
+
+cmd_version() { sed -n 's/^# \(.*\)$/\1/p;s/^\([A-Z0-9_]*IMAGE\)=.*@sha256:\(.\{12\}\).*/  \1  sha256:\2…/p' "$ROOT_DIR/versions.env"; }
+
+case "${1:-}" in
+  status) cmd_status ;;
+  logs) shift; cmd_logs "${1:-}" ;;
+  add-floor) shift; cmd_add_floor "${1:-}" "${2:-}" ;;
+  backup) cmd_backup ;;
+  version) cmd_version ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

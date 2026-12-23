@@ -1,0 +1,7 @@
+default_config:
+
+homeassistant:
+  packages: !include_dir_named packages
+
+# La sección http (proxy del túnel) NO se define aquí: desde HA 2026.x se guarda en .storage/http,
+# que el instalador deja sembrado (use_x_forwarded_for + trusted_proxies de loopback).

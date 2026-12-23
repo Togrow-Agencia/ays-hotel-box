@@ -1,0 +1,10 @@
+# Secretos y datos del hotel: nunca al repo
+*.env
+.env
+!versions.env
+secrets/
+data/
+bundle*.json
+*.token
+.ha-token
+__pycache__/

@@ -1,0 +1,44 @@
+# AYS IR bridge — required by the AYS backend for Zigbee2MQTT IR hubs (e.g. Tuya UFO-R4Z).
+#
+# Why: Home Assistant limits entity state to 255 chars, so the Z2M "learned_ir_code" sensor is truncated
+# and "text.*_ir_code_to_send" rejects long codes (many AC codes are longer). The backend instead talks
+# MQTT through the mqtt.publish service, and reads full codes from these sensors' attributes (no limit).
+#
+# Install once per hotel (no per-device setup). Assumes every Z2M instance uses a base_topic under
+# "zigbee2mqtt/" (e.g. zigbee2mqtt/p1, zigbee2mqtt/p2 ... one per floor).
+
+template:
+  # Z2M device identifier -> MQTT state topic of every IR hub, taken from Z2M's retained discovery.
+  - triggers:
+      - trigger: mqtt
+        topic: "homeassistant/text/+/ir_code_to_send/config"
+    sensor:
+      - name: "AYS IR hubs"
+        unique_id: ays_ir_hubs
+        state: "{{ now().isoformat() }}"
+        attributes:
+          topics: >-
+            {%- set current = (this.attributes.topics if this.attributes is defined and this.attributes.topics is mapping else {}) -%}
+            {%- set cfg = trigger.payload_json if trigger.payload_json is mapping else {} -%}
+            {%- set ident = (cfg.device.identifiers[0] if cfg.device is defined and cfg.device.identifiers else '') -%}
+            {%- set cmd = cfg.command_topic | default('') -%}
+            {%- if ident and cmd.endswith('/set/ir_code_to_send') -%}
+              {{ dict(current, **{ident: cmd[:-('/set/ir_code_to_send' | length)]}) }}
+            {%- else -%}
+              {{ current }}
+            {%- endif -%}
+
+  # Last code learned by any IR hub, complete. State changes on every learn (even the same code twice).
+  - triggers:
+      - trigger: mqtt
+        topic: "zigbee2mqtt/#"
+        value_template: >-
+          {{ 'learned' if value_json is mapping and (value_json.learned_ir_code | default('')) else '' }}
+        payload: "learned"
+    sensor:
+      - name: "AYS IR last learned"
+        unique_id: ays_ir_last_learned
+        state: "{{ now().isoformat() }}"
+        attributes:
+          topic: "{{ trigger.topic }}"
+          code: "{{ trigger.payload_json.learned_ir_code }}"
