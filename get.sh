@@ -22,7 +22,10 @@ main() {
   command -v python3 >/dev/null || { echo "ERROR: falta python3 (sudo dnf install -y python3)" >&2; exit 1; }
 
   local work; work="$(mktemp -d /tmp/ays-box.XXXXXX)"
-  trap 'rm -rf "$work"' EXIT
+  # Comillas dobles: el valor se fija ahora. Con comillas simples el trap corre al salir del
+  # script, cuando la variable local ya no existe, y 'set -u' lo convierte en un error.
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
 
   # Las releases de Fedora llevan su propia etiqueta para no mezclarse con las de Ubuntu.
   local tag="${AYS_BOX_TAG:-}"
