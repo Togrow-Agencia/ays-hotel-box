@@ -149,9 +149,10 @@ Debe terminar en **`TODO BIEN`**. Si dice `HAY PROBLEMAS`, mire qué línea tien
 
 ## Paso 6. Emparejar los dispositivos
 
-El instalador deja todo listo, pero los dispositivos Zigbee (luces, cortinas, hub IR…) hay que emparejarlos. La
-pantalla de emparejar de cada piso está solo dentro del mini-PC, y no tiene contraseña por seguridad. Para abrirla
-desde su portátil, escriba en una terminal **nueva** del portátil (no en la que ya está conectada):
+El instalador deja todo listo, pero los dispositivos Zigbee (luces, cortinas, hub IR…) hay que emparejarlos.
+Eso se hace en la pantalla web de **Zigbee2MQTT** (hay una por piso), donde se emparejan los dispositivos y se les
+cambia el nombre. Esa pantalla está solo dentro del mini-PC y no tiene contraseña por seguridad. Para abrirla desde su portátil, escriba en una terminal **nueva** del
+portátil (no en la que ya está conectada):
 
 ```bash
 ssh -L 8099:127.0.0.1:8099 usuario@192.168.1.50
@@ -201,11 +202,13 @@ corresponde). Después de eso el dispositivo ya se puede controlar desde la plat
 Para los controles IR (TV y aire), después de asociarlos hay que **aprender cada tecla** del control remoto desde
 la plataforma: se apunta el control al hub, a 3 o 5 cm, y se pulsa la tecla una vez.
 
-## Mosquitto: cómo abrirlo y qué mirar
+## Mosquitto: qué es y cómo ver los mensajes
 
-Mosquitto **no tiene pantalla**: es un servicio que corre en segundo plano. Lo que sí se puede hacer es **escuchar**
-los mensajes que pasan por él, y eso sirve para saber si un dispositivo está hablando. Desde la terminal del
-mini-PC (conectada por `ssh`):
+Las pantallas web que se abren en el navegador son dos: **Zigbee2MQTT** (`localhost:8099`, para emparejar y
+renombrar, paso 6) y **Home Assistant** (puerto 8123, paso 7). **Mosquitto no tiene pantalla web**: es el buzón que
+corre en segundo plano y solo habla el protocolo MQTT. Lo que sí se puede hacer es **escuchar** los mensajes que
+pasan por él, y eso sirve para saber si un dispositivo está hablando. Desde la terminal del mini-PC (conectada por
+`ssh`):
 
 ```bash
 sudo docker exec -it ays-mosquitto mosquitto_sub -h 127.0.0.1 -t 'zigbee2mqtt/#' -v
@@ -225,8 +228,7 @@ Se queda esperando y muestra una línea cada vez que algo pasa. Para salir pulse
 - Si las líneas aparecen aquí pero el dispositivo **no aparece en Home Assistant**, ejecute
   `sudo ays-box logs homeassistant` y avise a la agencia.
 
-La interfaz web de **Zigbee2MQTT** es la pantalla donde se empareja y se renombra (paso 6). Mosquitto no necesita
-ninguna configuración: el instalador ya lo dejó conectado a Zigbee2MQTT y a Home Assistant.
+Mosquitto no necesita ninguna configuración: el instalador ya lo dejó conectado a Zigbee2MQTT y a Home Assistant.
 
 ## Si algo falla
 
