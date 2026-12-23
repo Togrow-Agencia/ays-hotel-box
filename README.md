@@ -18,6 +18,27 @@ los dispositivos.
 | **Acceso de soporte** | Un usuario protegido con llave para que la agencia pueda ayudar a distancia. |
 | **Respaldo diario** | Una copia diaria de la configuración. |
 
+## Cómo funciona todo
+
+```
+Dispositivo Zigbee ──► Dongle del piso ──► Zigbee2MQTT ──► Mosquitto ──► Home Assistant ──► Túnel ──► Plataforma AyS
+(luz, cortina, IR)     (por cable, IP fija)  (uno por piso)   (buzón)       (cerebro)         (Cloudflare)
+```
+
+1. Los dispositivos de un piso se conectan por radio Zigbee al **Dongle** de ese piso. Cada Dongle está en la red
+   por cable y tiene su IP fija.
+2. Cada piso tiene su propio **Zigbee2MQTT**, que se conecta a su Dongle por esa IP, **descubre** los dispositivos
+   y los publica en Mosquitto bajo el nombre `zigbee2mqtt/p1`, `zigbee2mqtt/p2`, etc.
+3. **Mosquitto** es el buzón: solo guarda y reparte mensajes. No tiene pantalla ni contraseña, y solo es visible
+   dentro del mini-PC.
+4. **Home Assistant** lee ese buzón. Cuando Zigbee2MQTT anuncia un dispositivo nuevo, Home Assistant lo crea
+   solo: no hay que configurarlo a mano.
+5. La **plataforma AyS** habla con Home Assistant por el túnel. Ve la lista de dispositivos, el administrador del
+   hotel asigna cada uno a su habitación, y desde ahí se controlan.
+
+Los pasos 1 y 2 del flujo son los que usted hace al emparejar: encender el dispositivo para que el Dongle lo
+descubra y ponerle un nombre que lo identifique.
+
 ## Lo que necesita antes de empezar
 
 - [ ] **Código de instalación** que le da la agencia (formato `ABCD-EFGH`). Sirve una sola vez y vence.
@@ -152,6 +173,60 @@ el puerto 8100, el piso 3 el 8101, y así.
 5. Al terminar un piso pulse **Disable join**, para que nadie más se empareje por accidente.
 
 No pulse "Reset" en el Dongle una vez emparejado: obliga a emparejar de nuevo todo el piso.
+
+## Paso 7. Comprobar que Home Assistant lo descubrió y asociarlo en AyS
+
+Cuando Zigbee2MQTT empareja un dispositivo, Home Assistant lo descubre solo en unos segundos.
+
+**Ver los dispositivos en Home Assistant:**
+
+1. Desde un computador en la red del hotel, abra `http://IP-DEL-MINI-PC:8123` (la IP del paso 2, por ejemplo
+   `http://192.168.1.50:8123`).
+2. Usuario: `ays`. Contraseña: se ve en el mini-PC con este comando:
+
+   ```bash
+   sudo cat /opt/ays/secrets/ha-admin-password
+   ```
+
+3. Entre a **Configuración → Dispositivos y servicios → MQTT**. Allí aparece cada dispositivo emparejado, con el
+   nombre que usted le puso (`p3_h301_cortina`, etc.). Si no aparece, espere un minuto y recargue.
+4. Solo **mire**. No cambie integraciones, usuarios ni contraseñas.
+
+**Asociarlo a la habitación en la plataforma AyS:**
+
+El administrador del hotel entra a la plataforma AyS, ve la lista de dispositivos encontrados en Home Assistant y
+asigna cada uno a su habitación y categoría (el nombre `p3_h301_…` le indica a qué piso y habitación
+corresponde). Después de eso el dispositivo ya se puede controlar desde la plataforma y la app del huésped.
+
+Para los controles IR (TV y aire), después de asociarlos hay que **aprender cada tecla** del control remoto desde
+la plataforma: se apunta el control al hub, a 3 o 5 cm, y se pulsa la tecla una vez.
+
+## Mosquitto: cómo abrirlo y qué mirar
+
+Mosquitto **no tiene pantalla**: es un servicio que corre en segundo plano. Lo que sí se puede hacer es **escuchar**
+los mensajes que pasan por él, y eso sirve para saber si un dispositivo está hablando. Desde la terminal del
+mini-PC (conectada por `ssh`):
+
+```bash
+sudo docker exec -it ays-mosquitto mosquitto_sub -h 127.0.0.1 -t 'zigbee2mqtt/#' -v
+```
+
+Se queda esperando y muestra una línea cada vez que algo pasa. Para salir pulse `Ctrl + C`.
+
+| Qué hace | Qué ve en pantalla |
+|---|---|
+| Pulsa un botón o abre una puerta con un sensor | Una línea `zigbee2mqtt/p3/p3_h301_puerta {"contact":false,...}` |
+| Enciende o apaga una luz desde AyS | Una línea con `"state":"ON"` o `"OFF"` en el nombre de esa luz |
+| El Dongle de un piso está funcionando | Una línea `zigbee2mqtt/p3/bridge/state online` |
+
+- Para ver **un solo piso**, cambie el filtro: `-t 'zigbee2mqtt/p3/#'`.
+- Si al pulsar un botón o mover un sensor **no aparece ninguna línea**, el dispositivo no está llegando al Dongle:
+  acérquelo, cámbiele la pila o revise el cable del Dongle.
+- Si las líneas aparecen aquí pero el dispositivo **no aparece en Home Assistant**, ejecute
+  `sudo ays-box logs homeassistant` y avise a la agencia.
+
+La interfaz web de **Zigbee2MQTT** es la pantalla donde se empareja y se renombra (paso 6). Mosquitto no necesita
+ninguna configuración: el instalador ya lo dejó conectado a Zigbee2MQTT y a Home Assistant.
 
 ## Si algo falla
 
