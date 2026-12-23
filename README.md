@@ -83,7 +83,7 @@ El backend debe registrar las credenciales del hotel (`providerType=HOME_ASSISTA
 
 ## Actualizar versiones (solo agencia)
 
-Las imágenes están fijadas en `versions.env`. Para actualizar: probar primero en el laboratorio, cambiar los
+Las imágenes están fijadas en `versions.env`. Para actualizar: probar primero en un entorno de pruebas, cambiar los
 digests, publicar el instalador y aplicar en cada hotel por SSH (`docker compose pull && docker compose up -d` en
 `/opt/ays`). Nada se actualiza solo.
 
