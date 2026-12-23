@@ -3,8 +3,8 @@ name: ci-release
 on:
   pull_request:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches: [fedora]
+    tags: ["fedora-v*"]
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
         run: python3 -I -m py_compile lib/ha.py
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/fedora-v')
     needs: shellcheck
     runs-on: ubuntu-latest
     permissions:
@@ -38,4 +38,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             ays-hotel-box.tar.gz ays-hotel-box.tar.gz.sha256 get.sh \
-            --title "$GITHUB_REF_NAME" --generate-notes
+            --title "$GITHUB_REF_NAME" --generate-notes --latest=false

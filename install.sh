@@ -62,7 +62,7 @@ if [ "$RENDER_ONLY" = 0 ]; then
   [ "$(id -u)" = 0 ] || die "ejecute con sudo:  sudo ./install.sh ..."
   # shellcheck disable=SC1091
   . /etc/os-release 2>/dev/null || die "no se pudo identificar el sistema operativo"
-  case "${ID:-}${ID_LIKE:-}" in *debian*|*ubuntu*) ok "sistema: ${PRETTY_NAME:-$ID}" ;; *) die "solo se soporta Debian/Ubuntu (este es: ${PRETTY_NAME:-?})" ;; esac
+  case "${ID:-} ${ID_LIKE:-}" in *fedora*|*rhel*) ok "sistema: ${PRETTY_NAME:-$ID}" ;; *) die "esta versión es para Fedora (este es: ${PRETTY_NAME:-?}). Para Ubuntu/Debian use la rama main" ;; esac
   case "$(uname -m)" in x86_64|aarch64) ok "arquitectura: $(uname -m)" ;; *) die "arquitectura no soportada: $(uname -m)" ;; esac
   free_gb=$(df -BG --output=avail "$PREFIX" | tail -1 | tr -dc 0-9)
   [ "$free_gb" -ge 10 ] || die "poco espacio en disco: ${free_gb} GB libres (se necesitan 10)"
@@ -101,6 +101,15 @@ else
 fi
 
 # ------------------------------------------------------------------------------------------------------------------
+step "Firewall del equipo"
+if [ "$RENDER_ONLY" = 1 ]; then warn "omitido (--render-only)"
+elif systemctl is-active --quiet firewalld 2>/dev/null; then
+  # Home Assistant usa la red del equipo: sin esto no se puede abrir http://IP:8123 desde otro computador de la red.
+  firewall-cmd --permanent --add-port=8123/tcp >>"$LOG_FILE" 2>&1 && firewall-cmd --reload >>"$LOG_FILE" 2>&1 \
+    || die "no se pudo abrir el puerto 8123 en el firewall"
+  ok "firewalld: puerto 8123 abierto en la red local (el túnel no necesita ningún puerto de entrada)"
+else ok "firewalld no está activo: nada que abrir"; fi
+
 step "Obteniendo los datos de este hotel"
 BUNDLE_FILE="$PREFIX/secrets/bundle.json"
 if step_done bundle && [ -f "$BUNDLE_FILE" ]; then ok "datos del hotel ya obtenidos"
@@ -222,9 +231,11 @@ else
   usermod -aG docker aysadmin
   printf 'aysadmin ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/90-ays-support; chmod 440 /etc/sudoers.d/90-ays-support
   visudo -cf /etc/sudoers.d/90-ays-support >/dev/null || { rm -f /etc/sudoers.d/90-ays-support; die "configuración de sudo inválida"; }
-  command -v sshd >/dev/null || { apt-get install -y -qq openssh-server >>"$LOG_FILE" 2>&1; }
+  command -v sshd >/dev/null || { dnf install -y -q openssh-server >>"$LOG_FILE" 2>&1 || die "no se pudo instalar el servidor SSH"; }
   install -d /etc/ssh/sshd_config.d
   printf 'Match User aysadmin\n  PasswordAuthentication no\n  AuthenticationMethods publickey\n' > /etc/ssh/sshd_config.d/90-ays.conf
+  # SELinux: sshd solo lee las llaves si el archivo tiene la etiqueta correcta.
+  command -v restorecon >/dev/null && restorecon -R /home/aysadmin/.ssh /etc/ssh/sshd_config.d /etc/sudoers.d >>"$LOG_FILE" 2>&1 || true
   sshd -t || die "configuración de SSH inválida"; systemctl enable --now ssh >>"$LOG_FILE" 2>&1 || systemctl enable --now sshd >>"$LOG_FILE" 2>&1
   ok "usuario 'aysadmin' con acceso solo por llave (sin contraseña)"
 fi
@@ -235,7 +246,29 @@ step "Respaldo diario"
 rm -rf "$PREFIX/box"; mkdir -p "$PREFIX/box"; (cd "$ROOT_DIR" && tar --exclude=.git --exclude='*.json' -cf - .) | tar -xf - -C "$PREFIX/box"
 install -m 755 "$ROOT_DIR/bin/ays-box" /usr/local/bin/ays-box
 printf 'AYS_PREFIX=%s\n' "$PREFIX" > /etc/default/ays-box
-printf '30 3 * * * root /usr/local/bin/ays-box backup >/dev/null 2>&1\n' > /etc/cron.d/ays-backup
+command -v restorecon >/dev/null && restorecon /usr/local/bin/ays-box /etc/default/ays-box >>"$LOG_FILE" 2>&1 || true
+cat > /etc/systemd/system/ays-backup.service <<'UNIT'
+[Unit]
+Description=AYS Hotel Box: respaldo de la configuración
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/ays-box
+ExecStart=/usr/local/bin/ays-box backup
+UNIT
+cat > /etc/systemd/system/ays-backup.timer <<'UNIT'
+[Unit]
+Description=AYS Hotel Box: respaldo diario
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload >>"$LOG_FILE" 2>&1
+systemctl enable --now ays-backup.timer >>"$LOG_FILE" 2>&1 || die "no se pudo activar el respaldo diario"
 ok "respaldo diario a las 03:30 en $PREFIX/backups (se conservan 14)"
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -260,7 +293,7 @@ else warn "el archivo del hotel no trae la dirección de la agencia; avise manua
 log ""
 log "${C_G}${C_B}══════════ INSTALACIÓN TERMINADA ══════════${C_0}"
 log "  Hotel .............. $HOTEL_CODE"
-log "  Home Assistant ..... $HA_BASE_URL   (local: http://$(hostname -I | awk '{print $1}'):8123)"
+log "  Home Assistant ..... $HA_BASE_URL   (local: http://$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}'):8123)"
 log "  Pisos .............. $(awk '{printf "%s ", $1}' "$(floors_file)")"
 log ""
 log "  Siguiente paso: emparejar los dispositivos de cada piso (ver el README, paso 6)."

@@ -47,12 +47,14 @@ El backend registra las credenciales del hotel (`providerType=HOME_ASSISTANT`, `
 El repositorio es público y no contiene secretos. El técnico ejecuta una línea:
 
 ```bash
-curl -fsSL https://github.com/Togrow-Agencia/ays-hotel-box/releases/latest/download/get.sh | sudo bash -s -- --code ABCD-EFGH
+curl -fsSL https://raw.githubusercontent.com/Togrow-Agencia/ays-hotel-box/fedora/get.sh | sudo bash -s -- --code ABCD-EFGH
 ```
 
-`get.sh` descarga `ays-hotel-box.tar.gz` de la última release, verifica su SHA-256 y ejecuta `install.sh`.
+`get.sh` busca la última release de Fedora (etiqueta `fedora-v…`), descarga `ays-hotel-box.tar.gz`, verifica su
+SHA-256 y ejecuta `install.sh`. Las releases de Fedora llevan su propia etiqueta y no se marcan como "latest", para
+no tapar a las de Ubuntu (etiquetas `v…`, rama `main`).
 
-Publicar una versión: `git tag v1.0.0 && git push origin v1.0.0`. El workflow `.github/workflows/release.yml`
+Publicar una versión: `git tag fedora-v1.0.0 && git push origin fedora-v1.0.0`. El workflow `.github/workflows/release.yml`
 pasa `shellcheck`, empaqueta y crea la release con `get.sh`, el tarball y el hash. El hash viene del mismo origen
 que el tarball: protege contra descargas corruptas, no contra una cuenta de GitHub comprometida. Por eso la
 organización debe tener 2FA obligatorio.

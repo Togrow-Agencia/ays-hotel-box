@@ -3,7 +3,7 @@
 #   ays-box status                       estado de todo (lo primero que se corre ante una falla)
 #   ays-box logs [servicio]              ver registros (ej. cloudflared, homeassistant, zigbee2mqtt-p1)
 #   ays-box add-floor p2 192.168.1.72    agregar un piso nuevo (un Dongle más)
-#   ays-box backup                       respaldo manual (el automático corre a las 03:30)
+#   ays-box backup                       respaldo manual (el automático corre a las 03:30 con un temporizador de systemd)
 #   ays-box version                      versiones instaladas
 set -Eeuo pipefail
 [ -f /etc/default/ays-box ] && . /etc/default/ays-box

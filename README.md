@@ -4,6 +4,8 @@ Instalador del **servidor de domótica del hotel**. Convierte un mini-PC en el e
 Zigbee del hotel (luces, cortinas, sensores, controles IR de TV y aire acondicionado) con la plataforma AyS, sin
 abrir puertos en el router y sin pagar la nube de Tuya.
 
+Esta versión es para **Fedora Server**. (La versión para Ubuntu Server está en la rama `main`.)
+
 No hace falta saber programar: se copian y pegan comandos. Tiempo estimado: 40 a 60 minutos, más el emparejado de
 los dispositivos.
 
@@ -69,26 +71,25 @@ la agencia genera el código de instalación. El token no se comparte por otro m
    Ejemplo: piso 1 → `192.168.1.71`, piso 2 → `192.168.1.72`. Anote la IP de cada piso.
 3. **No abra ningún puerto en el router.** El túnel no los necesita. Si alguien se lo pide, avise a la agencia.
 
-## Paso 2. Instalar Ubuntu Server en el mini-PC
+## Paso 2. Instalar Fedora Server en el mini-PC
 
-Si el mini-PC ya tiene Ubuntu Server 24.04 con el servidor SSH activado, pase al paso 3.
+Si el mini-PC ya tiene Fedora Server con el servidor SSH activo, pase al paso 3.
 
-1. En su portátil descargue **Ubuntu Server 24.04 LTS** de `https://ubuntu.com/download/server` (archivo `.iso`).
+1. En su portátil descargue **Fedora Server** (la edición *Server*, no *Workstation*) de
+   `https://fedoraproject.org/server/download` (archivo `.iso`).
 2. Descargue **balenaEtcher** (`https://etcher.balena.io`) o **Rufus** (solo Windows). Elija el `.iso`, elija el USB
    y pulse *Flash* o *Empezar*. Esto **borra** el USB.
 3. Conecte al mini-PC el USB, el teclado, la pantalla y el cable de red, y enciéndalo. Mientras arranca, pulse
    repetidamente la tecla del menú de arranque (casi siempre **F12**, **F11**, **F10**, **F2**, **Esc** o **Supr**,
    según la marca) y elija el USB.
-4. Siga el instalador con las flechas y **Enter**:
+4. Elija **Install Fedora** y siga el instalador:
    - Idioma y teclado: los suyos.
-   - Tipo de instalación: **Ubuntu Server** (no la "minimized").
-   - Red: debe mostrar una IP en el cable.
-   - Disco: **"Use an entire disk"** (borra todo el disco del mini-PC).
-   - Perfil: su nombre, un nombre para el servidor (por ejemplo `hotel-box`), un **usuario** y una **contraseña**.
-     Guárdelos.
-   - **Marque "Install OpenSSH server"** con la barra espaciadora. Sin esto no podrá conectarse desde su portátil.
-   - Programas adicionales ("featured snaps"): ninguno.
-5. Al terminar elija **Reboot Now** y retire el USB cuando se lo indique.
+   - Disco: instalación automática en **todo el disco** (borra todo el disco del mini-PC).
+   - Red: debe mostrar una IP en el cable. Si el instalador permite ponerle nombre al servidor, use por ejemplo
+     `hotel-box`.
+   - Usuario: cree un **usuario** con **contraseña** y márquelo como **administrador**. Deje desactivada la cuenta
+     `root`. Guarde el usuario y la contraseña.
+5. Al terminar reinicie y retire el USB cuando se lo indique.
 6. Cuando vea `hotel-box login:`, escriba su usuario, Enter, su contraseña, Enter. **Al escribir la contraseña no
    se ve nada en pantalla**, ni asteriscos. Es normal.
 7. Escriba este comando y pulse Enter para ver la IP del mini-PC. Anote la primera cifra (por ejemplo `192.168.1.50`):
@@ -97,9 +98,17 @@ Si el mini-PC ya tiene Ubuntu Server 24.04 con el servidor SSH activado, pase al
    hostname -I
    ```
 
+8. Fedora Server trae el servidor SSH activo. Para confirmarlo escriba:
+
+   ```bash
+   systemctl is-active sshd
+   ```
+
+   Debe responder `active`. Si responde otra cosa, escriba `sudo systemctl enable --now sshd`.
+
 ## Paso 3. Conectarse al mini-PC desde el portátil
 
-La **terminal** es la ventana donde se escriben comandos en vez de usar el mouse. El servidor Ubuntu no tiene
+La **terminal** es la ventana donde se escriben comandos en vez de usar el mouse. El servidor no tiene
 escritorio: la pantalla negra del mini-PC es una terminal, pero en ella **no se puede pegar texto**. Por eso los
 comandos de esta guía se ejecutan desde la terminal del portátil, conectada al mini-PC:
 
@@ -124,7 +133,7 @@ Para salir escriba `exit`.
 Pegue esta **única línea** y pulse Enter (cambie `ABCD-EFGH` por su código):
 
 ```bash
-curl -fsSL https://github.com/Togrow-Agencia/ays-hotel-box/releases/latest/download/get.sh | sudo bash -s -- --code ABCD-EFGH
+curl -fsSL https://raw.githubusercontent.com/Togrow-Agencia/ays-hotel-box/fedora/get.sh | sudo bash -s -- --code ABCD-EFGH
 ```
 
 Esa línea descarga el instalador, comprueba que no esté alterado y lo ejecuta. `sudo` pide la contraseña del
@@ -138,7 +147,7 @@ El instalador pregunta **solo** lo que le falta:
 Verá una lista de pasos con ✔ verde. **Al final debe decir `INSTALACIÓN TERMINADA`.** Mientras corre hace esto:
 
 1. Revisa el equipo: sistema, disco, memoria, internet y puertos libres.
-2. Instala Docker (el programa que ejecuta las piezas) si falta.
+2. Instala Docker (el programa que ejecuta las piezas) si falta y abre en el firewall el puerto 8123 para la red local.
 3. Recibe la configuración del hotel con su código.
 4. Comprueba que cada Dongle responde.
 5. Crea las configuraciones y arranca los servicios.
@@ -252,7 +261,7 @@ Mosquitto no necesita ninguna configuración: el instalador ya lo dejó conectad
 | `el Dongle 192.168.1.7X no responde` | Dongle apagado, sin cable o con otra IP | Revise cable y luz del Dongle; confirme la IP reservada |
 | `Home Assistant no responde en https://…` | El túnel no conecta | Ejecute `sudo ays-box logs cloudflared`; si dice *unauthorized* o *not found*, llame a la agencia |
 | `ays-box status` marca un piso con `!` | Dongle caído | Revise cable y energía del Dongle de ese piso |
-| `el puerto 8123 ya está ocupado` | Hay otro programa en el mini-PC | El equipo debe estar limpio; reinstale Ubuntu |
+| `el puerto 8123 ya está ocupado` | Hay otro programa en el mini-PC | El equipo debe estar limpio; reinstale Fedora Server |
 
 ## Comandos del día a día
 
@@ -272,6 +281,7 @@ Se escriben en el mini-PC (conectado por `ssh`):
 - No cambie la contraseña del usuario `ays` de Home Assistant: la guarda el sistema y la plataforma la necesita.
 - No use un Dongle con otro programa a la vez (ZHA, otra copia de Zigbee2MQTT…): se pisan y fallan los dispositivos.
 - No comparta el código de instalación ni el contenido de `/opt/ays/secrets/`, ni capturas donde se vean claves.
+- Fedora trae **SELinux** y **firewalld** activos. Déjelos así: el instalador ya queda ajustado para funcionar con ellos.
 - Los respaldos se guardan en el mismo mini-PC (`/opt/ays/backups`, los últimos 14). Para protegerse de un daño del
   disco, copie esa carpeta a otro lugar de vez en cuando.
 
