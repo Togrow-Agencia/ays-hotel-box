@@ -50,6 +50,18 @@ descubra y ponerle un nombre que lo identifique.
 
 Todo va por **cable**, nunca por Wi-Fi: así el mini-PC y los Dongles siempre están en la misma red y con la misma IP.
 
+### ¿Quién crea el túnel de Cloudflare?
+
+Normalmente la agencia: el túnel ya viene dentro del código de instalación y usted no tiene que hacer nada.
+Si la agencia no puede crearlo, el túnel se puede crear en una cuenta de Cloudflare siguiendo:
+
+- La guía oficial de Cloudflare: [crear un túnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/).
+- La guía paso a paso de este repositorio, con los *public hostnames* y la protección del acceso SSH:
+  [Túnel de Cloudflare de un hotel](docs/AGENCIA.md#túnel-de-cloudflare-de-un-hotel).
+
+Al terminar se entregan a la agencia el **token del túnel** y la **dirección pública** de Home Assistant, y con ellos
+la agencia genera el código de instalación. El token no se comparte por otro medio ni se pega en ningún otro sitio.
+
 ## Paso 1. Preparar la red
 
 1. Conecte el mini-PC y cada Dongle por cable al router o switch.
