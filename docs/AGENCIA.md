@@ -48,11 +48,12 @@ El backend registra las credenciales del hotel (`providerType=HOME_ASSISTANT`, `
    exista, la línea de instalación responde "no hay una versión para Fedora publicada".
 2. Crear la instalación del hotel en el panel (`POST installations`) y entregar al técnico solo el código.
 
-La dirección del backend sale de la variable `AYS_BACKEND_URL`; si no se define, el instalador usa la del backend de
-producción. Para otro entorno:
+La dirección del backend sale de la variable `AYS_BACKEND_URL`; si no se define, el instalador usa el backend por
+defecto (`https://ays-hotelays.idhj1j.easypanel.host`). El código solo existe en el servidor donde se creó, así que
+debe canjearse en ese mismo servidor. Para otro entorno:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Togrow-Agencia/ays-hotel-box/fedora/get.sh | sudo AYS_BACKEND_URL=https://<backend> bash -s -- --code ABCD-EFGH
+curl -fsSL https://raw.githubusercontent.com/Togrow-Agencia/ays-hotel-box/fedora/get.sh | sudo env AYS_BACKEND_URL=https://<backend> bash -s -- --code ABCD-EFGH
 ```
 
 ## Cómo se distribuye

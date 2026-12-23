@@ -9,7 +9,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFIX="${AYS_PREFIX:-/opt/ays}"
-BACKEND_URL="${AYS_BACKEND_URL:-https://ays-hotelays-prod.idhj1j.easypanel.host}"
+BACKEND_URL="${AYS_BACKEND_URL:-https://ays-hotelays.idhj1j.easypanel.host}"
 CODE=""; BUNDLE_ARG=""; ASSUME_YES=0; RENDER_ONLY=0; FLOORS_ARG=""
 
 usage() {
@@ -123,7 +123,13 @@ else
       -H 'Content-Type: application/json' -d "{\"code\":\"$code_clean\"}" || echo 000)
     case "$http" in
       200) ;;
-      404|410) rm -f "$BUNDLE_FILE"; die "código inválido, ya usado o vencido. Pida uno nuevo a la agencia." ;;
+      404)
+        if grep -q 'INSTALLATION-CODE-404' "$BUNDLE_FILE" 2>/dev/null; then
+          rm -f "$BUNDLE_FILE"; die "el código no existe en $BACKEND_URL (HTTP 404). Revise que esté bien escrito y que la agencia lo haya creado en ese mismo servidor."
+        fi
+        rm -f "$BUNDLE_FILE"; die "el servidor $BACKEND_URL no tiene esta función (HTTP 404). Avise a la agencia." ;;
+      410) rm -f "$BUNDLE_FILE"; die "el código ya fue usado, venció o fue revocado (HTTP 410). Pida a la agencia que lo reemita." ;;
+      429) rm -f "$BUNDLE_FILE"; die "demasiados intentos con códigos incorrectos (HTTP 429). Espere 15 minutos e intente de nuevo." ;;
       000) rm -f "$BUNDLE_FILE"; die "no se pudo contactar a la agencia ($BACKEND_URL). Revise internet." ;;
       *) rm -f "$BUNDLE_FILE"; die "la agencia respondió HTTP $http al validar el código" ;;
     esac
