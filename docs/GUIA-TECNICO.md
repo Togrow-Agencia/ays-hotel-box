@@ -16,7 +16,8 @@ alcanza por internet sin abrir ningún puerto en el router**.
 
 - [ ] **Código de instalación** de la agencia, con este formato: `ABCD-EFGH`. Sirve **una sola vez** y vence.
       Si ya lo usó o venció, pida otro.
-- [ ] Mini-PC con **Ubuntu Server 24.04** instalado (o Debian 12), mínimo 2 GB de RAM y 20 GB de disco.
+- [ ] Mini-PC con **Ubuntu Server 24.04** instalado (o Debian 12), mínimo 2 GB de RAM y 20 GB de disco, y con el
+      **servidor SSH** activado. Cómo se instala está en el [Anexo A](#anexo-a-instalar-ubuntu-server-y-usar-la-terminal).
 - [ ] Un **Sonoff Dongle Max por piso**.
 - [ ] Cable de red para el mini-PC y para **cada Dongle** (todo por cable, nunca por Wi-Fi).
 - [ ] Acceso al router para **reservar una IP fija** a cada Dongle (reserva DHCP). Anote la IP de cada piso.
@@ -35,7 +36,8 @@ alcanza por internet sin abrir ningún puerto en el router**.
 
 ## 3. Instalar
 
-Conéctese al mini-PC (con teclado y pantalla, o por SSH) e inicie sesión. Luego:
+Conéctese al mini-PC desde su portátil con `ssh` (se explica en el [Anexo A.4](#a4-conectarse-desde-su-portátil-recomendado))
+hasta ver `usuario@hotel-box:~$`. Luego:
 
 Copie y pegue **una sola línea** (cambie `ABCD-EFGH` por el código que le dio la agencia):
 
@@ -71,7 +73,7 @@ Para abrirla desde su portátil:
 
 ```bash
 # En SU portátil (cambie 192.168.1.50 por la IP del mini-PC). Piso 1 usa el puerto 8099, piso 2 el 8100, etc.
-ssh -L 8099:127.0.0.1:8099 usuario@192.168.1.50
+ssh -L 8099:127.0.0.1:8099 usuario@192.168.1.50   # usuario = el que creó al instalar Ubuntu
 ```
 
 y deje esa ventana abierta. En su navegador abra `http://localhost:8099` (esa es la pantalla del piso 1).
@@ -120,3 +122,81 @@ sudo ays-box add-floor p2 192.168.1.72
 ```
 
 Crea la configuración y arranca su propio Zigbee2MQTT. Luego empareje los dispositivos de ese piso (sección 5).
+
+---
+
+## Anexo A. Instalar Ubuntu Server y usar la terminal
+
+Esta parte explica lo que se hace **antes** de pegar la línea del instalador. Si ya tiene el mini-PC con Ubuntu
+Server y sabe conectarse a él, pase directo a la sección 3.
+
+### A.1 Qué es la terminal
+
+La **terminal** es una ventana donde se escriben órdenes en vez de usar el mouse. Un servidor Ubuntu no tiene
+escritorio: al encenderlo solo ve una pantalla negra con texto, y esa pantalla **es** la terminal. Todos los
+comandos de esta guía (los recuadros grises) se escriben o se pegan ahí.
+
+### A.2 Instalar Ubuntu Server en el mini-PC
+
+1. En su portátil, descargue **Ubuntu Server 24.04 LTS** desde `https://ubuntu.com/download/server` (archivo `.iso`).
+2. Descargue **balenaEtcher** (`https://etcher.balena.io`) o **Rufus** (solo Windows), y con un USB de 8 GB o más
+   cree el USB de instalación: elija el `.iso`, elija el USB y pulse *Flash* / *Empezar*.
+   Esto **borra** el USB.
+3. Conecte al mini-PC el USB, el teclado, la pantalla y el **cable de red**, y enciéndalo. Al arrancar pulse
+   repetidamente la tecla del menú de arranque (casi siempre **F12**, **F11**, **F10**, **F2**, **Esc** o **Supr**;
+   depende de la marca) y elija el USB.
+4. Siga el instalador con las flechas y **Enter**:
+   - Idioma y teclado: elija los suyos.
+   - Tipo de instalación: **Ubuntu Server** (no la "minimized").
+   - Red: debe mostrar una IP en el cable. **Anótela**.
+   - Disco: **"Use an entire disk"**. Borra todo el disco del mini-PC.
+   - Perfil: escriba su nombre, el nombre del servidor (por ejemplo `hotel-box`), un **usuario** y una
+     **contraseña**. Guárdelos en un lugar seguro.
+   - **Marque "Install OpenSSH server"** con la barra espaciadora. Sin esto no podrá conectarse desde su portátil.
+   - Programas adicionales ("featured snaps"): no elija ninguno.
+5. Al terminar pida **Reboot Now** y **retire el USB** cuando se lo indique.
+6. Cuando el mini-PC encienda verá `hotel-box login:`. Escriba su usuario, Enter, y su contraseña, Enter.
+   **Al escribir la contraseña no aparece nada en pantalla**, ni asteriscos: es normal, escríbala y pulse Enter.
+
+### A.3 Conocer la IP del mini-PC
+
+En el mini-PC, escriba este comando y pulse Enter:
+
+```bash
+hostname -I
+```
+
+La primera cifra que aparece (por ejemplo `192.168.1.50`) es la IP del mini-PC. Anótela.
+
+### A.4 Conectarse desde su portátil (recomendado)
+
+Es lo más cómodo, porque **en la pantalla negra del mini-PC no se puede pegar texto** y desde su portátil sí.
+
+1. **Windows:** pulse la tecla Windows, escriba `PowerShell` y ábralo.
+   **Mac:** abra la aplicación **Terminal**.
+2. Escriba (cambie el usuario y la IP por los suyos) y pulse Enter:
+
+   ```bash
+   ssh usuario@192.168.1.50
+   ```
+
+3. La primera vez pregunta `Are you sure you want to continue connecting?`. Escriba `yes` y Enter.
+4. Escriba la contraseña del usuario (recuerde: no se ve al escribir) y Enter.
+
+Cuando aparezca algo como `usuario@hotel-box:~$` ya está dentro del mini-PC y todo lo que escriba se ejecuta allá.
+Para salir escriba `exit`.
+
+> El portátil y el mini-PC deben estar en la **misma red** (el mismo router).
+
+### A.5 Cómo pegar los comandos
+
+- **PowerShell (Windows):** clic derecho en la ventana, o `Ctrl + V`.
+- **Terminal de Mac:** `Cmd + V`.
+- **Terminal de Ubuntu con escritorio:** `Ctrl + Shift + V` (`Ctrl + V` solo no funciona).
+
+Después de pegar, pulse **Enter** para ejecutar.
+
+### A.6 Cuando el comando pide contraseña
+
+La línea del instalador usa `sudo`, que pide la contraseña del usuario del mini-PC. Es la misma que creó en A.2.
+Tampoco se ve al escribirla. Si se equivoca, el sistema lo deja intentar de nuevo.
