@@ -44,18 +44,16 @@ El backend registra las credenciales del hotel (`providerType=HOME_ASSISTANT`, `
 
 ## Antes de entregar el instalador a un técnico
 
-1. **El backend debe tener desplegados los endpoints `redeem` y `complete`** (sección anterior). El instalador los
-   usa para que el técnico nunca vea el token del túnel y para que las credenciales de Home Assistant queden
-   registradas en el hotel sin copiarlas a mano. La dirección sale de la variable `AYS_BACKEND_URL`; si no se
-   define, el instalador usa la del backend de producción. Para otro entorno:
-
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Togrow-Agencia/ays-hotel-box/fedora/get.sh | sudo AYS_BACKEND_URL=https://<backend> bash -s -- --code ABCD-EFGH
-   ```
-
-2. **Publicar la release de Fedora**, con `git tag fedora-v1.0.0 && git push origin fedora-v1.0.0`. Mientras no
+1. **Publicar la release de Fedora**, con `git tag fedora-v1.0.0 && git push origin fedora-v1.0.0`. Mientras no
    exista, la línea de instalación responde "no hay una versión para Fedora publicada".
-3. Crear la instalación del hotel en el panel (`POST installations`) y entregar al técnico solo el código.
+2. Crear la instalación del hotel en el panel (`POST installations`) y entregar al técnico solo el código.
+
+La dirección del backend sale de la variable `AYS_BACKEND_URL`; si no se define, el instalador usa la del backend de
+producción. Para otro entorno:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Togrow-Agencia/ays-hotel-box/fedora/get.sh | sudo AYS_BACKEND_URL=https://<backend> bash -s -- --code ABCD-EFGH
+```
 
 ## Cómo se distribuye
 
