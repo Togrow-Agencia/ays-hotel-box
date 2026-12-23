@@ -20,7 +20,10 @@ main() {
   command -v sha256sum >/dev/null || { echo "ERROR: falta sha256sum" >&2; exit 1; }
 
   local work; work="$(mktemp -d /tmp/ays-box.XXXXXX)"
-  trap 'rm -rf "$work"' EXIT
+  # Comillas dobles: el valor se fija ahora. Con comillas simples el trap corre al salir del
+  # script, cuando la variable local ya no existe, y 'set -u' lo convierte en un error.
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
 
   echo "==> Descargando el instalador"
   curl -fsSL --retry 3 --connect-timeout 15 -o "$work/$tarball" "$base/$tarball" \
